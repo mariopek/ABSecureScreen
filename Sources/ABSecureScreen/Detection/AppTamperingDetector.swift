@@ -2,7 +2,8 @@
 //  AppTamperingDetector.swift
 //  ABSecureScreen
 //
-//  Premium feature: Detects if app has been tampered with
+//  Copyright © 2025 Mario Pek. All rights reserved.
+//  Created: January 26, 2025
 //
 
 import Foundation

@@ -2,7 +2,8 @@
 //  ABSecureScreenManager.swift
 //  ABSecureScreen
 //
-//  Created on [Date]
+//  Copyright © 2025 Mario Pek. All rights reserved.
+//  Created: January 20, 2025
 //
 
 import Foundation
@@ -10,40 +11,31 @@ import Foundation
 import UIKit
 #endif
 
-/// Main manager class for ABSecureScreen SDK
 @available(iOS 13.0, macOS 10.15, *)
 public class ABSecureScreenManager {
     
     // MARK: - Singleton
     
-    /// Shared instance of ABSecureScreenManager
     public static let shared = ABSecureScreenManager()
     
     // MARK: - Properties
     
-    /// Delegate to receive security events
     public weak var delegate: ABSecureScreenDelegate?
-    
-    /// Current license type
     public private(set) var licenseType: LicenseType = .free
+    public private(set) var isProtectionActive: Bool = false
+    public private(set) var isScreenRecording: Bool = false
     
-    /// Configuration settings
     private var configuration: ABSecureScreenConfiguration?
-    
-    /// Screenshot prevention manager
     private let screenshotPrevention: ScreenshotPreventionManager
-    
-    /// Advanced screenshot prevention (Premium only)
     private var advancedScreenshotPrevention: AdvancedScreenshotPrevention?
-    
-    /// Screen recording detector
     private let screenRecordingDetector: ScreenRecordingDetector
-    
-    /// App state monitor
     private let appStateMonitor: AppStateMonitor
-    
-    /// License manager
     private let licenseManager: LicenseManager
+    private var securityMonitoringTimer: Timer?
+    
+    #if os(iOS)
+    private var screenshotObserver: NSObjectProtocol?
+    #endif
     
     // MARK: - Initialization
     
@@ -53,21 +45,27 @@ public class ABSecureScreenManager {
         self.appStateMonitor = AppStateMonitor()
         self.licenseManager = LicenseManager()
         
+        setupDelegates()
         setupObservers()
     }
     
-    // MARK: - Public Methods
+    private func setupDelegates() {
+        screenshotPrevention.delegate = self
+        screenRecordingDetector.delegate = self
+        appStateMonitor.delegate = self
+    }
     
-    /// Configure the SDK with optional settings
-    /// - Parameter configuration: Configuration object with custom settings
+    // MARK: - Public Configuration
+    
     public func configure(_ configuration: ABSecureScreenConfiguration = ABSecureScreenConfiguration()) {
         self.configuration = configuration
         self.licenseType = licenseManager.validateLicense(configuration.licenseKey)
         
-        // Apply configuration
         if configuration.enableScreenshotPrevention {
             if configuration.enableAdvancedScreenshotPrevention {
+                #if os(iOS)
                 enableAdvancedScreenshotPrevention(overlayImage: configuration.overlayImage)
+                #endif
             } else {
                 enableScreenshotPrevention()
             }
@@ -81,7 +79,6 @@ public class ABSecureScreenManager {
             enableAppStateMonitoring()
         }
         
-        // Security features (all currently free)
         if configuration.enableJailbreakDetection {
             _ = checkJailbreakStatus()
         }
@@ -95,82 +92,78 @@ public class ABSecureScreenManager {
         }
     }
     
-    /// Enable screenshot prevention
+    // MARK: - Screenshot Prevention
+    
     public func enableScreenshotPrevention() {
         screenshotPrevention.enable()
-        screenshotPrevention.delegate = self
+        isProtectionActive = true
     }
     
-    /// Disable screenshot prevention
+    #if os(iOS)
+    public func applyScreenshotPrevention(to window: UIWindow) {
+        screenshotPrevention.applySecureToWindow(window)
+        isProtectionActive = true
+    }
+    #endif
+    
+    public func removeScreenshotPrevention() {
+        #if os(iOS)
+        screenshotPrevention.removeSecureLayer()
+        #endif
+    }
+    
+    public func reapplyScreenshotPrevention() {
+        screenshotPrevention.reapply()
+    }
+    
     public func disableScreenshotPrevention() {
         screenshotPrevention.disable()
         advancedScreenshotPrevention?.disable()
         advancedScreenshotPrevention = nil
-    }
-    
-    /// Enable advanced screenshot prevention
-    /// - Parameter overlayImage: Optional custom overlay image
-    /// - Note: All features are currently free. Premium model can be introduced later based on usage.
-    public func enableAdvancedScreenshotPrevention(overlayImage: UIImage? = nil) {
-        #if os(iOS)
-        // Disable basic screenshot prevention first
-        disableScreenshotPrevention()
-        
-        // Enable advanced prevention
-        let advanced = AdvancedScreenshotPrevention()
-        advanced.enable()
-        advancedScreenshotPrevention = advanced
-        
-        // Apply custom overlay image if provided
-        if let overlayImage = overlayImage {
-            applyCustomOverlay(overlayImage)
-        }
-        #endif
+        isProtectionActive = false
     }
     
     #if os(iOS)
-    /// Apply custom overlay image for screenshot prevention
-    private func applyCustomOverlay(_ image: UIImage) {
-        guard let overlayWindow = advancedScreenshotPrevention?.overlayWindow else {
-            return
-        }
-        
-        let imageView = UIImageView(image: image)
-        imageView.frame = overlayWindow.bounds
-        imageView.contentMode = .scaleAspectFill
-        imageView.alpha = 0.01 // Nearly invisible but still effective
-        overlayWindow.addSubview(imageView)
+    public func enableAdvancedScreenshotPrevention(overlayImage: UIImage? = nil) {
+        screenshotPrevention.disable()
+        let advanced = AdvancedScreenshotPrevention()
+        advanced.enable()
+        advancedScreenshotPrevention = advanced
+        isProtectionActive = true
     }
     #endif
     
-    /// Enable screen recording detection
+    // MARK: - Screen Recording Detection
+    
     public func enableScreenRecordingDetection() {
         screenRecordingDetector.start()
-        screenRecordingDetector.delegate = self
     }
     
-    /// Disable screen recording detection
     public func disableScreenRecordingDetection() {
         screenRecordingDetector.stop()
     }
     
-    /// Enable app state monitoring (background/foreground detection)
-    public func enableAppStateMonitoring() {
-        appStateMonitor.start()
-        appStateMonitor.delegate = self
+    public func isCurrentlyRecording() -> Bool {
+        #if os(iOS)
+        return UIScreen.main.isCaptured
+        #else
+        return false
+        #endif
     }
     
-    /// Disable app state monitoring
+    // MARK: - App State Monitoring
+    
+    public func enableAppStateMonitoring() {
+        appStateMonitor.start()
+    }
+    
     public func disableAppStateMonitoring() {
         appStateMonitor.stop()
     }
     
     // MARK: - Security Features
-    // Note: All features are currently free. Premium model can be introduced later based on usage.
     
-    /// Check if device is jailbroken
-    /// - Returns: True if jailbreak is detected
-    /// - Note: All features are currently free. Premium model can be introduced later based on usage.
+    @discardableResult
     public func checkJailbreakStatus() -> Bool {
         #if os(iOS)
         let isJailbroken = JailbreakDetector.isJailbroken()
@@ -183,9 +176,7 @@ public class ABSecureScreenManager {
         #endif
     }
     
-    /// Check if debugger is attached
-    /// - Returns: True if debugger is detected
-    /// - Note: All features are currently free. Premium model can be introduced later based on usage.
+    @discardableResult
     public func checkDebuggerStatus() -> Bool {
         let isDebuggerAttached = DebuggerDetector.isDebuggerAttached()
         if isDebuggerAttached {
@@ -194,9 +185,7 @@ public class ABSecureScreenManager {
         return isDebuggerAttached
     }
     
-    /// Check if app has been tampered with
-    /// - Returns: True if tampering is detected
-    /// - Note: All features are currently free. Premium model can be introduced later based on usage.
+    @discardableResult
     public func checkAppTamperingStatus() -> Bool {
         let isTampered = AppTamperingDetector.isAppTampered()
         if isTampered {
@@ -205,40 +194,49 @@ public class ABSecureScreenManager {
         return isTampered
     }
     
-    /// Start continuous monitoring for security threats
-    /// This will periodically check for jailbreak, debugger, and tampering
-    /// - Parameter interval: Check interval in seconds (default: 5.0)
-    /// - Note: All features are currently free. Premium model can be introduced later based on usage.
+    #if os(iOS)
+    public func getJailbreakDetails() -> [String: Any] {
+        return JailbreakDetector.getJailbreakDetails()
+    }
+    #endif
+    
     public func startSecurityMonitoring(interval: TimeInterval = 5.0) {
-        // Start periodic checks
-        Timer.scheduledTimer(withTimeInterval: interval, repeats: true) { [weak self] _ in
-            guard let self = self else { return }
-            
-            #if os(iOS)
-            _ = self.checkJailbreakStatus()
-            #endif
-            _ = self.checkDebuggerStatus()
-            _ = self.checkAppTamperingStatus()
+        stopSecurityMonitoring()
+        securityMonitoringTimer = Timer.scheduledTimer(withTimeInterval: interval, repeats: true) { [weak self] _ in
+            self?.performSecurityCheck()
         }
+        performSecurityCheck()
+    }
+    
+    public func stopSecurityMonitoring() {
+        securityMonitoringTimer?.invalidate()
+        securityMonitoringTimer = nil
+    }
+    
+    private func performSecurityCheck() {
+        guard let config = configuration else { return }
+        if config.enableJailbreakDetection { _ = checkJailbreakStatus() }
+        if config.enableDebuggerDetection { _ = checkDebuggerStatus() }
+        if config.enableAppTamperingDetection { _ = checkAppTamperingStatus() }
     }
     
     // MARK: - Private Methods
     
     private func setupObservers() {
         #if os(iOS)
-        NotificationCenter.default.addObserver(
-            self,
-            selector: #selector(applicationDidEnterBackground),
-            name: UIApplication.didEnterBackgroundNotification,
-            object: nil
-        )
+        NotificationCenter.default.addObserver(self, selector: #selector(applicationDidEnterBackground), name: UIApplication.didEnterBackgroundNotification, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(applicationWillEnterForeground), name: UIApplication.willEnterForegroundNotification, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(applicationDidBecomeActive), name: UIApplication.didBecomeActiveNotification, object: nil)
         
-        NotificationCenter.default.addObserver(
-            self,
-            selector: #selector(applicationWillEnterForeground),
-            name: UIApplication.willEnterForegroundNotification,
-            object: nil
-        )
+        // Screenshot detection observer
+        screenshotObserver = NotificationCenter.default.addObserver(
+            forName: UIApplication.userDidTakeScreenshotNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            guard let self = self else { return }
+            self.delegate?.abSecureScreen(self, didDetectEvent: .screenshotAttempted)
+        }
         #endif
     }
     
@@ -250,25 +248,40 @@ public class ABSecureScreenManager {
     @objc private func applicationWillEnterForeground() {
         delegate?.abSecureScreen(self, didDetectEvent: .appEnteredForeground)
     }
+    
+    @objc private func applicationDidBecomeActive() {
+        isScreenRecording = UIScreen.main.isCaptured
+    }
     #endif
     
     deinit {
+        stopSecurityMonitoring()
+        #if os(iOS)
+        if let observer = screenshotObserver {
+            NotificationCenter.default.removeObserver(observer)
+        }
+        #endif
         NotificationCenter.default.removeObserver(self)
     }
 }
 
 // MARK: - ScreenshotPreventionDelegate
 
+@available(iOS 13.0, macOS 10.15, *)
 extension ABSecureScreenManager: ScreenshotPreventionDelegate {
     func screenshotPrevention(_ manager: ScreenshotPreventionManager, didDetectScreenshot: Bool) {
-        delegate?.abSecureScreen(self, didDetectEvent: .screenshotAttempted)
+        // Screenshot event is now handled by the observer in setupObservers()
     }
 }
 
 // MARK: - ScreenRecordingDetectorDelegate
 
+@available(iOS 13.0, macOS 10.15, *)
 extension ABSecureScreenManager: ScreenRecordingDetectorDelegate {
     func screenRecordingDetector(_ detector: ScreenRecordingDetector, isRecording: Bool) {
+        guard isScreenRecording != isRecording else { return }
+        isScreenRecording = isRecording
+        
         if isRecording {
             delegate?.abSecureScreen(self, didDetectEvent: .screenRecordingStarted)
         } else {
@@ -279,6 +292,7 @@ extension ABSecureScreenManager: ScreenRecordingDetectorDelegate {
 
 // MARK: - AppStateMonitorDelegate
 
+@available(iOS 13.0, macOS 10.15, *)
 extension ABSecureScreenManager: AppStateMonitorDelegate {
     func appStateMonitor(_ monitor: AppStateMonitor, didChangeState: AppState) {
         switch didChangeState {
@@ -289,4 +303,3 @@ extension ABSecureScreenManager: AppStateMonitorDelegate {
         }
     }
 }
-

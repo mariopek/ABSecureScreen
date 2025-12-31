@@ -2,7 +2,8 @@
 //  ABSecureScreenConfiguration+iOS.swift
 //  ABSecureScreen
 //
-//  iOS-specific extensions for ABSecureScreenConfiguration
+//  Copyright © 2025 Mario Pek. All rights reserved.
+//  Created: January 18, 2025
 //
 
 #if canImport(UIKit)
@@ -34,4 +35,3 @@ extension ABSecureScreenConfiguration {
     }
 }
 #endif
-

@@ -2,7 +2,8 @@
 //  ABSecureScreenConfiguration.swift
 //  ABSecureScreen
 //
-//  Created on [Date]
+//  Copyright © 2025 Mario Pek. All rights reserved.
+//  Created: January 18, 2025
 //
 
 import Foundation
@@ -14,7 +15,7 @@ import UIKit
 @available(iOS 13.0, macOS 10.15, *)
 public struct ABSecureScreenConfiguration {
     
-    /// License key for premium features (optional for free tier)
+    /// License key for premium features (optional)
     public var licenseKey: String?
     
     /// Enable screenshot prevention on initialization
@@ -26,21 +27,21 @@ public struct ABSecureScreenConfiguration {
     /// Enable app state monitoring on initialization
     public var enableAppStateMonitoring: Bool
     
-    /// Custom overlay image for screenshot prevention (Premium only)
+    /// Custom overlay image for screenshot prevention
     #if canImport(UIKit)
     public var overlayImage: UIImage?
     #endif
     
-    /// Enable advanced screenshot prevention layers (Premium only)
+    /// Enable advanced screenshot prevention layers
     public var enableAdvancedScreenshotPrevention: Bool
     
-    /// Enable jailbreak detection (Premium only)
+    /// Enable jailbreak detection
     public var enableJailbreakDetection: Bool
     
-    /// Enable debugger detection (Premium only)
+    /// Enable debugger detection
     public var enableDebuggerDetection: Bool
     
-    /// Enable app tampering detection (Premium only)
+    /// Enable app tampering detection
     public var enableAppTamperingDetection: Bool
     
     /// Default initializer
@@ -67,4 +68,3 @@ public struct ABSecureScreenConfiguration {
         self.enableAppTamperingDetection = enableAppTamperingDetection
     }
 }
-

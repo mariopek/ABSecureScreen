@@ -1,5 +1,10 @@
 // swift-tools-version: 5.9
-// The swift-tools-version declares the minimum version of Swift required to build this package.
+//
+//  Package.swift
+//  ABSecureScreen
+//
+//  Copyright © 2025 Mario Pek. All rights reserved.
+//
 
 import PackageDescription
 
@@ -28,4 +33,3 @@ let package = Package(
         ),
     ]
 )
-

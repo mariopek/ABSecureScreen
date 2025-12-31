@@ -2,66 +2,75 @@
 //  ScreenRecordingDetector.swift
 //  ABSecureScreen
 //
-//  Created on [Date]
+//  Copyright © 2025 Mario Pek. All rights reserved.
+//  Created: January 19, 2025
 //
 
 import Foundation
 #if canImport(UIKit)
 import UIKit
-import ReplayKit
 #endif
 
-/// Protocol for screen recording detector delegate
 protocol ScreenRecordingDetectorDelegate: AnyObject {
     func screenRecordingDetector(_ detector: ScreenRecordingDetector, isRecording: Bool)
 }
 
-/// Detects when screen recording is active
 @available(iOS 13.0, macOS 10.15, *)
 class ScreenRecordingDetector {
     
     weak var delegate: ScreenRecordingDetectorDelegate?
-    
     private var isMonitoring: Bool = false
-    private var timer: Timer?
-    private var wasRecording: Bool = false
+    private var lastKnownState: Bool = false
     
     #if os(iOS)
+    private var captureObserver: NSObjectProtocol?
+    
     func start() {
         guard !isMonitoring else { return }
         isMonitoring = true
         
-        // Check immediately
-        checkRecordingStatus()
+        // Get initial state without triggering delegate
+        lastKnownState = UIScreen.main.isCaptured
         
-        // Set up periodic checking
-        timer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
+        // Observe capture state changes
+        captureObserver = NotificationCenter.default.addObserver(
+            forName: UIScreen.capturedDidChangeNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
             self?.checkRecordingStatus()
         }
     }
     
     func stop() {
         isMonitoring = false
-        timer?.invalidate()
-        timer = nil
+        
+        if let observer = captureObserver {
+            NotificationCenter.default.removeObserver(observer)
+            captureObserver = nil
+        }
     }
     
     private func checkRecordingStatus() {
         let isRecording = UIScreen.main.isCaptured
         
-        if isRecording != wasRecording {
-            wasRecording = isRecording
+        // Only notify if state actually changed
+        if isRecording != lastKnownState {
+            lastKnownState = isRecording
             delegate?.screenRecordingDetector(self, isRecording: isRecording)
         }
     }
-    #else
-    func start() {
-        // macOS implementation can be added if needed
-    }
     
-    func stop() {
-        // macOS implementation can be added if needed
-    }
+    #else
+    func start() {}
+    func stop() {}
     #endif
+    
+    deinit {
+        #if os(iOS)
+        if let observer = captureObserver {
+            NotificationCenter.default.removeObserver(observer)
+        }
+        #endif
+    }
 }
-

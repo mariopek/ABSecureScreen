@@ -2,7 +2,8 @@
 //  AppStateMonitor.swift
 //  ABSecureScreen
 //
-//  Created on [Date]
+//  Copyright © 2025 Mario Pek. All rights reserved.
+//  Created: January 19, 2025
 //
 
 import Foundation
@@ -10,23 +11,19 @@ import Foundation
 import UIKit
 #endif
 
-/// Protocol for app state monitor delegate
 protocol AppStateMonitorDelegate: AnyObject {
     func appStateMonitor(_ monitor: AppStateMonitor, didChangeState: AppState)
 }
 
-/// App state enumeration
 enum AppState {
     case foreground
     case background
 }
 
-/// Monitors app state changes (foreground/background)
 @available(iOS 13.0, macOS 10.15, *)
 class AppStateMonitor {
     
     weak var delegate: AppStateMonitorDelegate?
-    
     private var isMonitoring: Bool = false
     private var backgroundObserver: NSObjectProtocol?
     private var foregroundObserver: NSObjectProtocol?
@@ -68,4 +65,3 @@ class AppStateMonitor {
         }
     }
 }
-
